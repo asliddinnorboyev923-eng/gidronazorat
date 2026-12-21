@@ -1,0 +1,12 @@
+# Versiyalar qat'iy belgilangan (dependency hygiene). Yangilash: Dependabot PR + CI dagi pip-audit.
+Django==5.2.20
+djangorestframework==3.18.3
+celery[redis]==5.7.0
+redis==8.2.1
+psycopg[binary]==3.3.10
+argon2-cffi==25.1.0
+cryptography==51.0.1
+PyOTP==2.12.5
+qrcode==8.3.1
+pillow==13.0.0
+gunicorn==27.0.1

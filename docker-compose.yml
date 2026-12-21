@@ -1,0 +1,123 @@
+# GidroNazorat — on-premise joylashtirish.
+# Ishga tushirish: cp .env.example .env  →  qiymatlarni to'ldiring  →  docker compose up -d --build
+# Tarmoqlar:
+#   edge  — foydalanuvchilar → Caddy (HTTPS) → frontend/backend
+#   app   — ichki (internetga chiqmaydi): backend, worker, beat, PostgreSQL, Redis
+#   ot    — texnologik tarmoq (ichki): shlyuz va turniketlar faqat backend'ning /api/gateway/* ga murojaat qiladi
+name: gidronazorat
+
+x-backend-env: &backend-env
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY ni .env da o'rnating}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,backend}
+  DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-https://localhost}
+  GN_FIELD_ENCRYPTION_KEY: ${GN_FIELD_ENCRYPTION_KEY:-}
+  POSTGRES_DB: gidronazorat
+  POSTGRES_USER: gidronazorat
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD ni .env da o'rnating}
+  POSTGRES_HOST: db
+  POSTGRES_SSLMODE: disable
+  REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD ni .env da o'rnating}@redis:6379/0
+  GN_SIMULATION_MODE: ${GN_SIMULATION_MODE:-true}
+  GN_STATION_NAME: ${GN_STATION_NAME:-GES (demo)}
+  GN_TARIFF_UZS_PER_KWH: ${GN_TARIFF_UZS_PER_KWH:-450}
+  GN_REQUIRE_2FA_FOR_ADMINS: ${GN_REQUIRE_2FA_FOR_ADMINS:-false}
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
+  SMS_GATEWAY_TOKEN: ${SMS_GATEWAY_TOKEN:-}
+  DISPATCH_ENDPOINT_URL: ${DISPATCH_ENDPOINT_URL:-}
+  DISPATCH_ENDPOINT_TOKEN: ${DISPATCH_ENDPOINT_TOKEN:-}
+
+services:
+  db:
+    image: timescale/timescaledb:2.17.2-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gidronazorat
+      POSTGRES_USER: gidronazorat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [app]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gidronazorat -d gidronazorat"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?}", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    networks: [app]
+
+  backend:
+    image: gidronazorat-backend
+    build: ./backend
+    restart: unless-stopped
+    environment: *backend-env
+    command: sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60 --no-control-socket --access-logfile -"
+    volumes: [private_media:/data/private_media]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+    networks: [app, edge, ot]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  worker:
+    image: gidronazorat-backend
+    restart: unless-stopped
+    environment: *backend-env
+    command: celery -A config worker --loglevel=INFO --concurrency=2
+    volumes: [private_media:/data/private_media]
+    depends_on: [backend]
+    # edge — Telegram/SMS uchun chiquvchi aloqa. Ishlab chiqarishda DMZ proksi orqali cheklang.
+    networks: [app, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  beat:
+    image: gidronazorat-backend
+    restart: unless-stopped
+    environment: *backend-env
+    command: celery -A config beat --loglevel=INFO --schedule=/tmp/celerybeat-schedule
+    depends_on: [backend]
+    networks: [app]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  frontend:
+    image: gidronazorat-frontend
+    build:
+      context: ./frontend
+      args: {BACKEND_URL: "http://backend:8000"}
+    restart: unless-stopped
+    networks: [edge]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  proxy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports: ["443:443", "80:80"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [frontend, backend]
+    networks: [edge]
+
+networks:
+  edge: {}
+  app: {internal: true}
+  ot: {internal: true}
+
+volumes:
+  pgdata: {}
+  redisdata: {}
+  private_media: {}
+  caddy_data: {}

@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/*
+  GidroNazorat dizayn tizimi — minimalistik, premium, ma'lumotga yo'naltirilgan.
+  Ranglar faqat shu tokenlar orqali ishlatiladi. Holat ranglari (yashil/sariq/qizil)
+  faqat holatni bildirish uchun, har doim matn yoki belgi bilan birga.
+*/
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
+
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-subtle: #f1f3f6;
+  --color-line: #e4e7ec;
+  --color-line-strong: #d0d5dd;
+  --color-ink: #0f1728;
+  --color-ink-2: #344054;
+  --color-muted: #667085;
+  --color-faint: #98a2b3;
+
+  --color-brand: #0b5cad;
+  --color-brand-ink: #08467f;
+  --color-brand-soft: #e8f1fb;
+
+  --color-ok: #12805c;
+  --color-ok-soft: #e7f6ef;
+  --color-warn: #b25e09;
+  --color-warn-soft: #fdf3e5;
+  --color-bad: #c0262d;
+  --color-bad-soft: #fdecec;
+  --color-idle: #667085;
+  --color-idle-soft: #f0f2f5;
+
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
+  --shadow-pop: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 4px 8px -4px rgb(16 24 40 / 0.08);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--color-brand-soft);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(192 38 45 / 0.45); }
+  70% { box-shadow: 0 0 0 8px rgb(192 38 45 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(192 38 45 / 0); }
+}
+.pulse-bad { animation: pulse-ring 1.6s ease-out infinite; }
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.fade-in { animation: fade-in 180ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-bad, .fade-in { animation: none; }
+  * { transition-duration: 0ms !important; }
+}
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+  body { background: white; }
+}
