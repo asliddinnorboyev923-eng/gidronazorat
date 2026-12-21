@@ -1,5 +1,5 @@
 # Versiyalar qat'iy belgilangan (dependency hygiene). Yangilash: Dependabot PR + CI dagi pip-audit.
-Django==5.2.20
+Django==6.1.4
 djangorestframework==3.18.3
 celery[redis]==5.7.0
 redis==8.2.1
